@@ -6,6 +6,7 @@
 #include "candidate.h"
 #include "event_js.h"
 #include "isocodes.h"
+#include "json.h"
 #include "keycode.h"
 #include <emscripten.h>
 #include <fcitx-config/option.h>
@@ -38,17 +39,16 @@ static void answerCandidateAction(std::string_view inputContext,
                                   ActionableCandidateList *actionableList,
                                   const CandidateWord &candidate, int index) {
     if (actionableList->hasAction(candidate)) {
-        json actions = json::array();
+        auto actions = json::array();
         for (const auto &action : actionableList->candidateActions(candidate)) {
-            actions.push_back({{"id", action.id()}, {"text", action.text()}});
+            actions.push_back(
+                json{{"id", action.id()}, {"text", action.text()}});
         }
-        sendEventToKeyboard(json{{"type", "CANDIDATE_ACTIONS"},
-                                 {"data",
-                                  {{"inputContext", inputContext},
-                                   {"generation", generation},
-                                   {"index", index},
-                                   {"actions", actions}}}}
-                                .dump());
+        sendJsonEventToKeyboard(
+            makeEvent("CANDIDATE_ACTIONS", {{"inputContext", inputContext},
+                                            {"generation", generation},
+                                            {"index", index},
+                                            {"actions", actions}}));
     }
 }
 

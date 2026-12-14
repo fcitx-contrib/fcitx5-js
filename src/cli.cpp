@@ -1,7 +1,11 @@
+#include "json.h"
 #include <dlfcn.h>
 #include <emscripten.h>
 #include <fcitx-utils/log.h>
-#include <nlohmann/json.hpp>
+#include <unistd.h>
+
+#include <string>
+#include <vector>
 
 namespace fcitx {
 extern "C" EMSCRIPTEN_KEEPALIVE int cli(const char *command, const char *args) {
@@ -10,9 +14,20 @@ extern "C" EMSCRIPTEN_KEEPALIVE int cli(const char *command, const char *args) {
         FCITX_ERROR() << "Command not found: " << command;
         return 1;
     }
-    auto jsonArgs = nlohmann::json::parse(args);
-    std::vector<std::string> stringArray =
-        jsonArgs.get<std::vector<std::string>>();
+    auto parsed = parseJson(args);
+    if (!parsed || !parsed->is_array()) {
+        FCITX_ERROR() << "Invalid arguments for command: " << command;
+        return 1;
+    }
+    std::vector<std::string> stringArray;
+    stringArray.reserve(parsed->size());
+    for (const auto &arg : *parsed) {
+        if (!arg.is_string()) {
+            FCITX_ERROR() << "Command arguments must be strings: " << command;
+            return 1;
+        }
+        stringArray.push_back(arg.get<std::string>());
+    }
 
     int argc = stringArray.size() + 1;
     std::vector<const char *> argv;

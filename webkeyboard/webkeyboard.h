@@ -7,39 +7,14 @@
 #include <fcitx/addonmanager.h>
 #include <fcitx/candidatelist.h>
 #include <fcitx/instance.h>
-#include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <span>
+#include <string>
 #include <string_view>
-
-using json = nlohmann::json;
+#include <vector>
 
 namespace fcitx {
-
-struct Candidate {
-    std::string text;
-    std::string label;
-    std::string comment;
-
-    friend void to_json(json &j, const Candidate &c) {
-        j = json{{"label", c.label}, {"text", c.text}, {"comment", c.comment}};
-    }
-};
-
-inline void to_json(json &j, const CandidateAction &action) {
-    j = json{{"id", action.id()},
-             {"text", action.text()},
-             {"checked", action.isChecked()},
-             {"checkable", action.isCheckable()},
-             {"separator", action.isSeparator()}};
-}
-
-inline void to_json(json &j, const std::span<const CandidateAction> &actions) {
-    j = json::array();
-    for (const auto &action : actions) {
-        j.push_back(action);
-    }
-}
 
 class WebKeyboard final : public VirtualKeyboardUserInterface {
   public:
