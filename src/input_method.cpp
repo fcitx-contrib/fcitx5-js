@@ -1,10 +1,14 @@
 #include "fcitx.h"
 #include "isocodes.h"
+#include "json.h"
 #include <emscripten.h>
 #include <fcitx-utils/i18n.h>
 #include <fcitx/inputmethodentry.h>
 #include <fcitx/inputmethodmanager.h>
-#include <nlohmann/json.hpp>
+
+#include <string>
+#include <utility>
+#include <vector>
 
 #define ISO_639_3_DOMAIN "iso_639-3"
 
@@ -13,14 +17,13 @@ namespace fcitx {
 extern IsoCodes isoCodes;
 #endif
 
-static nlohmann::json json_describe_im(const fcitx::InputMethodEntry *entry) {
-    nlohmann::json j;
-    j["name"] = entry->uniqueName();
-    j["displayName"] = entry->nativeName() != "" ? entry->nativeName()
-                       : entry->name() != ""     ? entry->name()
-                                                 : entry->uniqueName();
-    j["languageCode"] = entry->languageCode();
-    return j;
+static json inputMethodToJson(const InputMethodEntry *entry) {
+    const auto &displayName = !entry->nativeName().empty() ? entry->nativeName()
+                              : !entry->name().empty() ? entry->name()
+                                                       : entry->uniqueName();
+    return json{{"name", entry->uniqueName()},
+                {"displayName", displayName},
+                {"languageCode", entry->languageCode()}};
 }
 
 extern "C" {
@@ -36,27 +39,40 @@ EMSCRIPTEN_KEEPALIVE const char *current_input_method() {
 
 EMSCRIPTEN_KEEPALIVE const char *get_input_methods() {
     static std::string ret;
-    auto j = nlohmann::json::array();
+    auto j = json::array();
     auto &imMgr = instance->inputMethodManager();
     auto group = imMgr.currentGroup();
     for (const auto &im : group.inputMethodList()) {
         auto entry = imMgr.entry(im.name());
         if (!entry)
             continue;
-        j.push_back(json_describe_im(entry));
+        j.push_back(inputMethodToJson(entry));
     }
-    ret = j.dump();
+    ret = dumpJson(j);
     return ret.c_str();
 }
 
-EMSCRIPTEN_KEEPALIVE void set_input_methods(const char *json) {
+EMSCRIPTEN_KEEPALIVE void set_input_methods(const char *jsonText) {
+    auto parsed = parseJson(jsonText);
+    if (!parsed || !parsed->is_array()) {
+        FCITX_ERROR() << "Invalid input method list JSON";
+        return;
+    }
+    std::vector<std::string> names;
+    names.reserve(parsed->size());
+    for (const auto &im : *parsed) {
+        if (!im.is_string()) {
+            FCITX_ERROR() << "Invalid input method entry: " << dumpJson(im);
+            return;
+        }
+        names.push_back(im.get<std::string>());
+    }
     auto &imMgr = instance->inputMethodManager();
     auto group = imMgr.currentGroup();
     auto &imList = group.inputMethodList();
     imList.clear();
-    auto j = nlohmann::json::parse(json);
-    for (const auto &im : j) {
-        imList.emplace_back(im.get<std::string>());
+    for (auto &name : names) {
+        imList.emplace_back(std::move(name));
     }
     imMgr.setGroup(group);
     imMgr.save();
@@ -64,13 +80,13 @@ EMSCRIPTEN_KEEPALIVE void set_input_methods(const char *json) {
 
 EMSCRIPTEN_KEEPALIVE const char *get_all_input_methods() {
     static std::string ret;
-    auto j = nlohmann::json::array();
+    auto j = json::array();
     auto &imMgr = instance->inputMethodManager();
     imMgr.foreachEntries([&j](const fcitx::InputMethodEntry &entry) {
-        j.push_back(json_describe_im(&entry));
+        j.push_back(inputMethodToJson(&entry));
         return true;
     });
-    ret = j.dump();
+    ret = dumpJson(j);
     return ret.c_str();
 }
 

@@ -31,12 +31,10 @@ void WebKeyboard::update(UserInterfaceComponent component,
         } else if (!inputPanel.overlayMessage().empty()) {
             auxUp = inputPanel.overlayMessage();
         }
-        sendEventToKeyboard(json{{"type", "PREEDIT"},
-                                 {"data",
-                                  {{"auxUp", auxUp.toString()},
-                                   {"preedit", preedit.toString()},
-                                   {"caret", inputPanel.preedit().cursor()}}}}
-                                .dump());
+        sendJsonEventToKeyboard(
+            makeEvent("PREEDIT", {{"auxUp", auxUp.toString()},
+                                  {"preedit", preedit.toString()},
+                                  {"caret", inputPanel.preedit().cursor()}}));
         if (list) {
             const auto &bulk = list->toBulk();
             if (bulk) {
@@ -62,7 +60,7 @@ void WebKeyboard::update(UserInterfaceComponent component,
             }
         }
         if (auxUp.empty() && preedit.empty() && candidates.empty()) {
-            sendEventToKeyboard(R"JSON({"type":"CLEAR"})JSON");
+            sendJsonEventToKeyboard(makeEvent("CLEAR"));
         } else {
             setCandidatesAsync(candidateContext, candidates, highlighted, 0,
                                false, false, hasPrev, hasNext,
@@ -81,20 +79,23 @@ void WebKeyboard::setCandidatesAsync(
     const std::vector<Candidate> &candidates, int highlighted, int scrollState,
     bool scrollStart, bool scrollEnd, bool hasPrev, bool hasNext,
     bool hasClientPreedit, const std::span<const CandidateAction> &actions) {
-    auto j = json{{"type", "CANDIDATES"},
-                  {"data",
-                   {{"inputContext", candidateContext.inputContext},
-                    {"generation", candidateContext.generation},
-                    {"candidates", candidates},
-                    {"highlighted", highlighted},
-                    {"scrollState", scrollState},
-                    {"scrollStart", scrollStart},
-                    {"scrollEnd", scrollEnd},
-                    {"hasPrev", hasPrev},
-                    {"hasNext", hasNext},
-                    {"hasClientPreedit", hasClientPreedit},
-                    {"tabActions", actions}}}};
-    sendEventToKeyboard(j.dump());
+    auto tabActions = json::array();
+    for (const auto &action : actions) {
+        tabActions.push_back(action);
+    }
+    auto j = makeEvent("CANDIDATES",
+                       {{"inputContext", candidateContext.inputContext},
+                        {"generation", candidateContext.generation},
+                        {"candidates", candidates},
+                        {"highlighted", highlighted},
+                        {"scrollState", scrollState},
+                        {"scrollStart", scrollStart},
+                        {"scrollEnd", scrollEnd},
+                        {"hasPrev", hasPrev},
+                        {"hasNext", hasNext},
+                        {"hasClientPreedit", hasClientPreedit},
+                        {"tabActions", tabActions}});
+    sendJsonEventToKeyboard(j);
 }
 
 // Vertically 2 screens.
@@ -167,15 +168,11 @@ void WebKeyboard::scroll(std::string_view inputContext, uint32_t generation,
 }
 
 void WebKeyboard::updateStatusArea(InputContext *ic) {
-    if (!ic->hasFocus()) {
-        return;
-    }
     auto statusArea = statusAreaData(ic);
     if (!statusArea) {
         return;
     }
-    sendEventToKeyboard(
-        json{{"type", "STATUS_AREA"}, {"data", *statusArea}}.dump());
+    sendJsonEventToKeyboard(makeEvent("STATUS_AREA", *statusArea));
 }
 
 } // namespace fcitx

@@ -1,9 +1,9 @@
 #include <emscripten.h>
 #include <fcitx/candidatelist.h>
 #include <fcitx/inputpanel.h>
-#include <nlohmann/json.hpp>
 
 #include "../src/action.h"
+#include "../src/json.h"
 #include "webpanel.h"
 
 bool f5m_is_linear_layout = false;
@@ -11,8 +11,6 @@ bool f5m_is_vertical_rl = false;
 bool f5m_is_vertical_lr = false;
 
 namespace fcitx {
-
-extern nlohmann::json configValueToJson(const Configuration &config);
 
 WebPanel::WebPanel(Instance *instance)
     : instance_(instance),
@@ -282,7 +280,7 @@ WebPanel::WebPanel(Instance *instance)
 void WebPanel::updateConfig() {
     window_->set_layout(config_.typography->layout.value());
     window_->set_theme(config_.basic->theme.value());
-    auto style = configValueToJson(config_).dump();
+    auto style = dumpJson(configValueToJson(config_));
     window_->set_style(style.c_str());
 }
 

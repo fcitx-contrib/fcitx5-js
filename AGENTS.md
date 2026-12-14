@@ -16,6 +16,10 @@ fcitx5-js is the [Fcitx5](https://github.com/fcitx/fcitx5) input method framewor
 - In the ChromeOS service-worker runtime, explicitly create and retain one `WasmInputContext` with program `chromeos`. ChromeOS currently presents a single logical input session to this package; keep that policy in the JavaScript controller rather than adding a legacy single-context mode to `wasmfrontend`.
 - Candidate index semantics depend on the UI that rendered them: ChromePanel uses indexes within the current candidate page, while WebKeyboard bulk candidates use indexes across the full list. Preserve the render-time index mode together with the InputContext token and generation.
 
+## JSON conversion
+
+All JSON exchanged with JavaScript goes through `src/json.h`: `fcitx::json`, `parseJson()` for input, and `dumpJson()` for output. Send keyboard messages with `makeEvent()` / `sendJsonEventToKeyboard()` from `<jstransport.h>`. Give shared wire types a `to_json` overload (for example `Candidate` in `src/candidate.h`). Never add a global `using json = nlohmann::json`. See [docs/json-conversion.md](docs/json-conversion.md) for the full rules.
+
 ## Setup
 
 First-time setup (also matches CI):
