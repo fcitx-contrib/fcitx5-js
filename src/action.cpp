@@ -1,12 +1,14 @@
 #include "action.h"
 #include "fcitx.h"
 #include "inputcontexttoken.h"
+#include "json.h"
 #include <emscripten.h>
 #include <fcitx/action.h>
 #include <fcitx/menu.h>
 #include <fcitx/statusarea.h>
 #include <fcitx/userinterfacemanager.h>
-#include <nlohmann/json.hpp>
+
+#include <utility>
 
 namespace fcitx {
 
@@ -14,62 +16,59 @@ namespace {
 
 uint32_t statusAreaGeneration = 0;
 
-} // namespace
-
-static nlohmann::json actionToJson(Action *action, InputContext *ic) {
-    nlohmann::json j;
-    j["id"] = action->id();
-    j["desc"] = action->shortText(ic);
-    j["icon"] = action->icon(ic);
+json actionToJson(Action *action, InputContext *ic) {
+    json j{{"id", action->id()},
+           {"desc", action->shortText(ic)},
+           {"icon", action->icon(ic)}};
     if (action->isSeparator()) {
         j["separator"] = true;
     }
     if (action->isCheckable()) {
-        bool checked = action->isChecked(ic);
-        j["checked"] = checked;
+        j["checked"] = action->isChecked(ic);
     }
     if (auto *menu = action->menu()) {
+        auto children = json::array();
         for (auto *subaction : menu->actions()) {
-            j["children"].emplace_back(actionToJson(subaction, ic));
+            children.push_back(actionToJson(subaction, ic));
         }
+        j["children"] = std::move(children);
     }
     return j;
 }
 
-static nlohmann::json menuActionsToJson(InputContext *ic) {
-    nlohmann::json actions = nlohmann::json::array();
+json menuActionsToJson(InputContext *ic) {
+    auto actions = json::array();
     auto &statusArea = ic->statusArea();
     for (auto *action : statusArea.allActions()) {
         if (!action->id()) {
             // Not registered with UI manager.
             continue;
         }
-        actions.emplace_back(actionToJson(action, ic));
+        actions.push_back(actionToJson(action, ic));
     }
     return actions;
 }
 
-std::optional<nlohmann::json> statusAreaData(InputContext *inputContext) {
+} // namespace
+
+std::optional<json> statusAreaData(InputContext *inputContext) {
     if (!inputContext->hasFocus()) {
         return std::nullopt;
     }
     if (++statusAreaGeneration == 0) {
         ++statusAreaGeneration;
     }
-    return nlohmann::json{{"inputContext", inputContextToken(*inputContext)},
-                          {"generation", statusAreaGeneration},
-                          {"actions", menuActionsToJson(inputContext)}};
+    return json{{"inputContext", inputContextToken(*inputContext)},
+                {"generation", statusAreaGeneration},
+                {"actions", menuActionsToJson(inputContext)}};
 }
 
 void notifyStatusArea(InputContext *inputContext) {
-    if (!inputContext->hasFocus()) {
-        return;
-    }
     auto statusArea = statusAreaData(inputContext);
     if (!statusArea) {
         return;
     }
-    auto data = statusArea->dump();
+    auto data = dumpJson(*statusArea);
     EM_ASM(fcitx.updateStatusArea(JSON.parse(UTF8ToString($0))), data.c_str());
 }
 

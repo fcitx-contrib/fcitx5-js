@@ -1,8 +1,6 @@
 #include "notifications.h"
+#include "../src/json.h"
 #include <emscripten.h>
-#include <nlohmann/json.hpp>
-
-using json = nlohmann::json;
 
 namespace fcitx {
 Notifications::Notifications(Instance *instance) { reloadConfig(); }
@@ -35,11 +33,11 @@ uint32_t Notifications::sendNotification(
     NotificationActionCallback actionCallback,
     NotificationClosedCallback closedCallback) {
     actionCallback_ = std::move(actionCallback);
-    auto j = nlohmann::json::array();
+    auto j = json::array();
     for (size_t i = 0; i + 1 < actions.size(); i += 2) {
-        j.push_back({{"id", actions[i]}, {"text", actions[i + 1]}});
+        j.push_back(json{{"id", actions[i]}, {"text", actions[i + 1]}});
     }
-    auto actionString = j.dump();
+    auto actionString = dumpJson(j);
     EM_ASM(fcitx.notify(UTF8ToString($0), UTF8ToString($1), UTF8ToString($2),
                         $3, "", UTF8ToString($4)),
            appName.c_str(), appIcon.c_str(), body.c_str(), timeout,
