@@ -23,6 +23,15 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Diagnose cached Node.js in Arch Linux
+        # TODO: Remove this temporary probe once the Node.js launch failure is understood.
+        run: |
+          for node in "$RUNNER_TOOL_CACHE"/node/26.*/x64/bin/node; do
+            echo "$node"
+            ldd "$node" || true
+            "$node" --version || true
+          done
+
       - uses: actions/setup-node@v7
         with:
           node-version: 26.x
