@@ -16,21 +16,12 @@ jobs:
     steps:
       - name: Install system dependencies
         run: |
-          pacman -Syu --noconfirm clang git
+          pacman -Syu --noconfirm clang git libatomic
           install -d -m 700 "$SWC_NATIVE_BINDING_CACHE"
 
       - uses: actions/checkout@v7
         with:
           submodules: recursive
-
-      - name: Diagnose cached Node.js in Arch Linux
-        # TODO: Remove this temporary probe once the Node.js launch failure is understood.
-        run: |
-          for node in "$RUNNER_TOOL_CACHE"/node/26.*/x64/bin/node; do
-            echo "$node"
-            ldd "$node" || true
-            "$node" --version || true
-          done
 
       - uses: actions/setup-node@v7
         with:
