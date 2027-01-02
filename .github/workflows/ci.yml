@@ -31,8 +31,6 @@ jobs:
         run: &install-node-deps |
           npm i -g pnpm@12.5.1
           for component in fcitx5-keyboard-web fcitx5-webview; do
-            # https://github.com/mischnic/json-sourcemap/issues/2
-            pnpm --prefix="$component" config set --location=project --json overrides '{"@mischnic/json-sourcemap>@lezer/lr":"1.4.13"}'
             pnpm --prefix="$component" i
             pnpm --prefix="$component" run build
           done
