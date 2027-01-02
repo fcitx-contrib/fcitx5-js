@@ -141,10 +141,6 @@ jobs:
           npx playwright install-deps
           pnpm run test
 
-      - name: Setup tmate session
-        if: ${{ failure() }}
-        uses: mxschmitt/action-tmate@v3
-
   compare:
     needs: build
     if: ${{ github.ref != 'refs/heads/master' }}

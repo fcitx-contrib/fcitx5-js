@@ -70,7 +70,6 @@ option(USE_SYSTEMD "" OFF)
 option(ENABLE_XDGAUTOSTART "" OFF)
 option(ENABLE_EMOJI "" OFF)
 option(ENABLE_LIBUUID "" OFF)
-set(BUILD_SPELL_DICT ON)
 option(BUILD_PREVIEW "" OFF)
 
 # Override iso-codes path and xkb default rules file
