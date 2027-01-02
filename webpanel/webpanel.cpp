@@ -20,7 +20,7 @@ WebPanel::WebPanel(Instance *instance)
           std::make_shared<candidate_window::WebviewCandidateWindow>([]() {})) {
     window_->set_select_callback([this](int index) {
         auto ic = instance_->mostRecentInputContext();
-        const auto &list = ic->inputPanel().candidateList();
+        const auto list = ic->inputPanel().candidateListForDisplay();
         if (!list)
             return;
         const auto &bulk = list->toBulk();
@@ -41,7 +41,7 @@ WebPanel::WebPanel(Instance *instance)
     });
     window_->set_highlight_callback([this](int index) {
         auto ic = instance_->mostRecentInputContext();
-        const auto &list = ic->inputPanel().candidateList();
+        const auto list = ic->inputPanel().candidateListForDisplay();
         if (!list)
             return;
         if (scrollState_ == candidate_window::scroll_state_t::scrolling) {
@@ -58,7 +58,7 @@ WebPanel::WebPanel(Instance *instance)
     });
     window_->set_page_callback([this](bool next) {
         auto ic = instance_->mostRecentInputContext();
-        const auto &list = ic->inputPanel().candidateList();
+        const auto list = ic->inputPanel().candidateListForDisplay();
         if (!list)
             return;
         auto *pageableList = list->toPageable();
@@ -76,7 +76,7 @@ WebPanel::WebPanel(Instance *instance)
         [this](int start, int count) { scroll(start, count); });
     window_->set_ask_actions_callback([&](int index) {
         auto ic = instance_->mostRecentInputContext();
-        const auto &list = ic->inputPanel().candidateList();
+        const auto list = ic->inputPanel().candidateListForDisplay();
         if (!list)
             return;
         if (scrollState_ == candidate_window::scroll_state_t::scrolling) {
@@ -105,7 +105,7 @@ WebPanel::WebPanel(Instance *instance)
     });
     window_->set_action_callback([this](int index, int id) {
         auto ic = instance_->mostRecentInputContext();
-        const auto &list = ic->inputPanel().candidateList();
+        const auto list = ic->inputPanel().candidateListForDisplay();
         if (!list)
             return;
         auto *actionableList = list->toActionable();
@@ -130,7 +130,7 @@ WebPanel::WebPanel(Instance *instance)
     });
     window_->set_tab_action_callback([this](int id) {
         auto ic = instance_->mostRecentInputContext();
-        const auto &list = ic->inputPanel().candidateList();
+        const auto list = ic->inputPanel().candidateListForDisplay();
         if (!list)
             return;
         auto *tabbedList = list->toTabbed();
@@ -328,13 +328,14 @@ void WebPanel::update(UserInterfaceComponent component,
         int highlighted = -1;
         const InputPanel &inputPanel = inputContext->inputPanel();
         Text preedit, auxUp, auxDown;
-        if (!inputPanel.empty()) {
+        const bool hasRegularContent = !inputPanel.empty();
+        if (hasRegularContent) {
             preedit =
                 instance_->outputFilter(inputContext, inputPanel.preedit());
             auxUp = instance_->outputFilter(inputContext, inputPanel.auxUp());
             auxDown =
                 instance_->outputFilter(inputContext, inputPanel.auxDown());
-        } else if (!inputPanel.overlayMessage().empty()) {
+        } else {
             auxUp = inputPanel.overlayMessage();
         }
         updateInputPanel(preedit, auxUp, auxDown);
@@ -347,7 +348,7 @@ void WebPanel::update(UserInterfaceComponent component,
         candidate_window::layout_t layout = config_.typography->layout.value();
         candidate_window::writing_mode_t writingMode =
             config_.typography->writingMode.value();
-        if (const auto &list = inputPanel.candidateList()) {
+        if (const auto list = inputPanel.candidateListForDisplay()) {
             switch (list->layoutHint()) {
             case CandidateLayoutHint::Vertical:
                 layout = candidate_window::layout_t::vertical;
@@ -359,7 +360,8 @@ void WebPanel::update(UserInterfaceComponent component,
                 break;
             }
             // hack for rime
-            if (*config_.typography->typographyAwarenessForIM) {
+            if (hasRegularContent &&
+                *config_.typography->typographyAwarenessForIM) {
                 // Allow -> to move highlight on horizontal+horizontal_tb.
                 f5m_is_linear_layout =
                     (layout == candidate_window::layout_t::horizontal);
@@ -378,14 +380,16 @@ void WebPanel::update(UserInterfaceComponent component,
             // Paging
             auto *pageableList = list->toPageable();
             if (pageableList) {
-                pageable = *config_.typography->pagingButtonsStyle !=
-                           PagingButtonsStyle::None;
                 hasPrev = pageableList->hasPrev();
                 hasNext = pageableList->hasNext();
+                pageable = (hasRegularContent || hasPrev || hasNext) &&
+                           *config_.typography->pagingButtonsStyle !=
+                               PagingButtonsStyle::None;
             }
-            // Scroll mode
+            // Expanding an overlay would lose its current page and highlight.
             const auto &bulk = list->toBulk();
-            if (layout == candidate_window::layout_t::horizontal &&
+            if (hasRegularContent &&
+                layout == candidate_window::layout_t::horizontal &&
                 writingMode ==
                     candidate_window::writing_mode_t::horizontal_tb &&
                 *config_.scrollMode->enableScroll && bulk) {
@@ -407,6 +411,13 @@ void WebPanel::update(UserInterfaceComponent component,
             } else {
                 scrollState_ = candidate_window::scroll_state_t::none;
             }
+            // Overlay text is already formatted by the core.
+            auto candidateText = [&](const Text &text) {
+                if (!hasRegularContent) {
+                    return text.toString();
+                }
+                return instance_->outputFilter(inputContext, text).toString();
+            };
             // Candidate actions
             auto *actionableList = list->toActionable();
             size = list->size();
@@ -426,13 +437,10 @@ void WebPanel::update(UserInterfaceComponent component,
                         actions.push_back({action.id(), action.text()});
                     }
                 }
-                candidates.push_back(
-                    {instance_->outputFilter(inputContext, candidate.text())
-                         .toString(),
-                     label,
-                     instance_->outputFilter(inputContext, candidate.comment())
-                         .toString(),
-                     actions, candidate.spaceBetweenComment()});
+                candidates.push_back({candidateText(candidate.text()), label,
+                                      candidateText(candidate.comment()),
+                                      actions,
+                                      candidate.spaceBetweenComment()});
             }
             // Tab actions
             if (const auto &tabbed = list->toTabbed()) {
@@ -508,7 +516,7 @@ void WebPanel::scroll(int start, int count) {
         return collapse();
     }
     auto ic = instance_->mostRecentInputContext();
-    const auto &list = ic->inputPanel().candidateList();
+    const auto list = ic->inputPanel().candidateListForDisplay();
     if (!list) {
         return;
     }

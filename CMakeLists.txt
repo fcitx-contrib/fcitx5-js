@@ -70,7 +70,6 @@ option(USE_SYSTEMD "" OFF)
 option(ENABLE_XDGAUTOSTART "" OFF)
 option(ENABLE_EMOJI "" OFF)
 option(ENABLE_LIBUUID "" OFF)
-option(BUILD_SPELL_DICT "" OFF)
 option(BUILD_PREVIEW "" OFF)
 
 # Override iso-codes path and xkb default rules file
@@ -83,6 +82,12 @@ set(FCITX_INSTALL_LOCALEDIR "${CMAKE_INSTALL_PREFIX}/share/locale")
 set(EVENT_LOOP_BACKEND "none" CACHE STRING "")
 
 add_subdirectory(fcitx5)
+
+# Run the core's dictionary compiler under Node with access to the build tree.
+set_target_properties(fcitx5-comp-spell-dict PROPERTIES SUFFIX ".cjs")
+target_link_options(fcitx5-comp-spell-dict PRIVATE
+    -sMAIN_MODULE=1 -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1 -fwasm-exceptions
+)
 
 # Disable multiple so and symlink.
 set_target_properties(Fcitx5Config Fcitx5Utils Fcitx5Core
@@ -112,7 +117,7 @@ add_custom_command(
     OUTPUT ${DUMMY_CPP}
     COMMAND pnpm run build && ./scripts/install.sh
     DEPENDS ${JS_SOURCES} fcitx5-keyboard-web/dist/index.js fcitx5-webview/dist/index.js
-        clipboard imselector spell quickphrase unicode
+        clipboard imselector spell spell_en_dict quickphrase unicode
         ${FMT_TARGETS} ${PO_SOURCES} fcitx5-translation fcitx5-js-translation
     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
     COMMENT "Generating the pre.js, index.js and installing shared libraries"
